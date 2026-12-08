@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "org.lolicode.moemusic"
-version = "1.5.1"
+version = "1.6.0"
 
 repositories {
     mavenLocal()
@@ -67,9 +67,9 @@ application {
 }
 
 dependencies {
-    implementation("org.lolicode.moemusic:api:2.3.0")
-    implementation("org.lolicode.moemusic:core:1.5.1")
-    implementation("org.lolicode.moemusic:client-core:1.5.0")
+    implementation("org.lolicode.moemusic:api:2.4.0")
+    implementation("org.lolicode.moemusic:core:1.6.0")
+    implementation("org.lolicode.moemusic:client-core:1.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("com.googlecode.lanterna:lanterna:3.1.5")
