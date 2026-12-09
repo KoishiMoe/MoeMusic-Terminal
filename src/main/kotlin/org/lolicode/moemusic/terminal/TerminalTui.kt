@@ -115,6 +115,8 @@ class TerminalTui(
     private var ignoreMouseEventsUntilNanos = 0L
     @Volatile
     private var searchLoading = false
+    @Volatile
+    private var consecutiveRemoteEmptyFilterRefills = 0
 
     fun run() {
         val screen = TerminalScreen(terminal)
@@ -321,6 +323,7 @@ class TerminalTui(
             return
         }
         selectedSearchIndex = 0
+        consecutiveRemoteEmptyFilterRefills = 0
         requestSearchPage(query = query, sourceId = sourceId, offset = 0, resetSelection = true)
     }
 
@@ -344,6 +347,7 @@ class TerminalTui(
 
     private fun maybeLoadMoreSearchResults() {
         if (!canLoadMoreSearchResults()) return
+        if (consecutiveRemoteEmptyFilterRefills >= MAX_REMOTE_EMPTY_FILTER_REFILLS) return
         val results = app.client.searchResults
         if (results.isEmpty() || selectedSearchIndex + SEARCH_PREFETCH_THRESHOLD >= results.size) {
             requestMoreSearchResults()
@@ -354,6 +358,10 @@ class TerminalTui(
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank() || sourceId.isBlank() || searchLoading) return
         val normalizedOffset = offset.coerceAtLeast(0)
+        val previousVisibleCount = if (normalizedOffset == 0) 0 else app.client.searchResults.size
+        if (normalizedOffset == 0) {
+            consecutiveRemoteEmptyFilterRefills = 0
+        }
         searchLoading = true
         app.client.setStatus(if (normalizedOffset == 0) "Searching..." else "Loading more search results...")
         app.scope.launch {
@@ -367,16 +375,26 @@ class TerminalTui(
                     ),
                 )
             }
-            result.onSuccess {
+            result.onSuccess { page ->
                 if (resetSelection) {
                     selectedSearchIndex = 0
                 }
-                selectedSearchIndex = selectedSearchIndex.coerceSelection(app.client.searchResults.size)
+                val visibleCount = app.client.searchResults.size
+                if (page.failureMessage == null) {
+                    val addedVisibleRows = visibleCount - previousVisibleCount
+                    if (addedVisibleRows > 0) {
+                        consecutiveRemoteEmptyFilterRefills = 0
+                    } else if (normalizedOffset > 0 && page.result.entries.isNotEmpty()) {
+                        consecutiveRemoteEmptyFilterRefills += 1
+                    }
+                }
+                selectedSearchIndex = selectedSearchIndex.coerceSelection(visibleCount)
             }.onFailure {
                 app.client.setStatus("Search failed: ${it.message}")
             }
             searchLoading = false
-            if (result.isSuccess && app.client.searchLoadedCount > normalizedOffset) {
+            val page = result.getOrNull()
+            if (page != null && page.failureMessage == null && page.result.entries.isNotEmpty() && app.client.searchLoadedCount > normalizedOffset) {
                 maybeLoadMoreSearchResults()
             }
         }
@@ -587,6 +605,7 @@ class TerminalTui(
         val index = sources.indexOfFirst { it.id == current }.takeIf { it >= 0 } ?: -1
         val next = sources[(index + 1).floorMod(sources.size)]
         selectedSearchSourceId = next.id
+        consecutiveRemoteEmptyFilterRefills = 0
         app.client.setStatus("Search source: ${next.displayName}")
     }
 
@@ -1688,6 +1707,7 @@ class TerminalTui(
         private const val MOUSE_SUPPRESSION_NANOS = 350_000_000L
         private const val SEARCH_PAGE_SIZE = 40
         private const val SEARCH_PREFETCH_THRESHOLD = 6
+        private const val MAX_REMOTE_EMPTY_FILTER_REFILLS = 2
         private const val EXPANDED_CONTROL_MIN_HEIGHT = 12
         private const val LAST_COLUMN_WRAP_GUARD = 0 // 1
 
