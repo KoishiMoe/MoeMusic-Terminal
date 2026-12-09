@@ -353,16 +353,19 @@ class TerminalClientRuntime(
                 val pageEntries = response.entries.map { it.toApi() }
                 val failure = response.failure.ifEmpty { null }
                 val sameSearch = searchQuery == response.query && searchResultSourceId == response.source_id
+                val pageFailurePreservingExisting = failure != null && response.offset > 0 && sameSearch
                 val effectiveTotal = RemoteSearchPaging.effectiveTotal(response.total, response.offset, pageEntries.size)
                 rawSearchResults = when {
-                    failure != null && response.offset > 0 && sameSearch -> rawSearchResults
+                    pageFailurePreservingExisting -> rawSearchResults
                     !sameSearch -> RemoteSearchPaging.mergePage(emptyList(), 0, pageEntries, effectiveTotal)
                     else -> RemoteSearchPaging.mergePage(rawSearchResults, response.offset, pageEntries, effectiveTotal)
                 }
                 searchResults = visibleSearchResults(rawSearchResults)
                 searchLoadedCount = rawSearchResults.size
-                searchTotal = effectiveTotal
-                searchHasMore = response.has_more
+                if (!pageFailurePreservingExisting) {
+                    searchTotal = effectiveTotal
+                    searchHasMore = response.has_more
+                }
                 searchFailure = failure
                 searchQuery = response.query
                 searchResultSourceId = response.source_id
