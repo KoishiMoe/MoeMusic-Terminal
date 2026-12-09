@@ -17,6 +17,7 @@ import org.lolicode.moemusic.clientcore.audio.LavaPlayerTrackLoader
 import org.lolicode.moemusic.clientcore.audio.PcmRingBuffer
 import org.lolicode.moemusic.clientcore.playback.*
 import org.lolicode.moemusic.clientcore.request.DirectClientRequestService
+import org.lolicode.moemusic.clientcore.search.RemoteSearchPaging
 import org.lolicode.moemusic.core.config.ClientConfig
 import org.lolicode.moemusic.core.config.ClientVolume
 import org.lolicode.moemusic.core.config.ContentFilterClientListMode
@@ -352,16 +353,15 @@ class TerminalClientRuntime(
                 val pageEntries = response.entries.map { it.toApi() }
                 val failure = response.failure.ifEmpty { null }
                 val sameSearch = searchQuery == response.query && searchResultSourceId == response.source_id
+                val effectiveTotal = RemoteSearchPaging.effectiveTotal(response.total, response.offset, pageEntries.size)
                 rawSearchResults = when {
-                    response.offset <= 0 -> pageEntries
-                    !sameSearch -> pageEntries
-                    failure != null -> rawSearchResults
-                    response.offset <= rawSearchResults.size -> rawSearchResults.take(response.offset) + pageEntries
-                    else -> rawSearchResults + pageEntries
+                    failure != null && response.offset > 0 && sameSearch -> rawSearchResults
+                    !sameSearch -> RemoteSearchPaging.mergePage(emptyList(), 0, pageEntries, effectiveTotal)
+                    else -> RemoteSearchPaging.mergePage(rawSearchResults, response.offset, pageEntries, effectiveTotal)
                 }
                 searchResults = visibleSearchResults(rawSearchResults)
                 searchLoadedCount = rawSearchResults.size
-                searchTotal = response.total
+                searchTotal = effectiveTotal
                 searchHasMore = response.has_more
                 searchFailure = failure
                 searchQuery = response.query

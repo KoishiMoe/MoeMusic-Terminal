@@ -20,6 +20,7 @@ import org.lolicode.moemusic.api.client.QueueClearScope
 import org.lolicode.moemusic.api.debugString
 import org.lolicode.moemusic.api.model.*
 import org.lolicode.moemusic.api.service.PlaybackAction
+import org.lolicode.moemusic.clientcore.search.RemoteSearchPaging
 import org.lolicode.moemusic.core.config.ClientVolume
 import org.lolicode.moemusic.core.playback.ParsedLyrics
 import org.lolicode.moemusic.core.playback.parseLyrics
@@ -347,9 +348,17 @@ class TerminalTui(
 
     private fun maybeLoadMoreSearchResults() {
         if (!canLoadMoreSearchResults()) return
-        if (consecutiveRemoteEmptyFilterRefills >= MAX_REMOTE_EMPTY_FILTER_REFILLS) return
+        if (consecutiveRemoteEmptyFilterRefills >= RemoteSearchPaging.DEFAULT_MAX_EMPTY_FILTER_REFILLS) return
         val results = app.client.searchResults
-        if (results.isEmpty() || selectedSearchIndex + SEARCH_PREFETCH_THRESHOLD >= results.size) {
+        if (
+            RemoteSearchPaging.shouldPrefetch(
+                visibleCount = results.size,
+                rawCount = app.client.searchLoadedCount,
+                hasMore = app.client.searchHasMore,
+                cursorEndIndex = selectedSearchIndex,
+                prefetchThreshold = SEARCH_PREFETCH_THRESHOLD,
+            )
+        ) {
             requestMoreSearchResults()
         }
     }
@@ -381,12 +390,12 @@ class TerminalTui(
                 }
                 val visibleCount = app.client.searchResults.size
                 if (page.failureMessage == null) {
-                    val addedVisibleRows = visibleCount - previousVisibleCount
-                    if (addedVisibleRows > 0) {
-                        consecutiveRemoteEmptyFilterRefills = 0
-                    } else if (normalizedOffset > 0 && page.result.entries.isNotEmpty()) {
-                        consecutiveRemoteEmptyFilterRefills += 1
-                    }
+                    consecutiveRemoteEmptyFilterRefills = RemoteSearchPaging.nextConsecutiveEmptyFilterRefills(
+                        previousConsecutive = consecutiveRemoteEmptyFilterRefills,
+                        offset = normalizedOffset,
+                        pageEntryCount = page.result.entries.size,
+                        addedVisibleRows = visibleCount - previousVisibleCount,
+                    )
                 }
                 selectedSearchIndex = selectedSearchIndex.coerceSelection(visibleCount)
             }.onFailure {
@@ -1707,7 +1716,6 @@ class TerminalTui(
         private const val MOUSE_SUPPRESSION_NANOS = 350_000_000L
         private const val SEARCH_PAGE_SIZE = 40
         private const val SEARCH_PREFETCH_THRESHOLD = 6
-        private const val MAX_REMOTE_EMPTY_FILTER_REFILLS = 2
         private const val EXPANDED_CONTROL_MIN_HEIGHT = 12
         private const val LAST_COLUMN_WRAP_GUARD = 0 // 1
 

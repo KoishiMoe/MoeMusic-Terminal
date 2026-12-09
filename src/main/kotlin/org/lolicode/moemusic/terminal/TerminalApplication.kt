@@ -121,6 +121,10 @@ class TerminalApplication(
             client.setStatus("Skipped '${track.displayTitle()}'")
         }
 
+        override fun onUserQueueTrackDeferred(track: TrackInfo, reason: LocalizedText?) {
+            client.setStatus("Deferred '${track.displayTitle()}' (rate-limited)")
+        }
+
         override fun onTrackSubmitted(track: TrackInfo, result: TrackAddResult) {
             client.setStatus("Queued '${track.displayTitle()}'")
         }
