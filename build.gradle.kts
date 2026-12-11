@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.5.0"
     application
 }
 
@@ -71,12 +71,12 @@ dependencies {
     implementation("org.lolicode.moemusic:core:1.6.0")
     implementation("org.lolicode.moemusic:client-core:1.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.googlecode.lanterna:lanterna:3.1.5")
-    implementation("org.jline:jline-terminal:4.4.3")
-    implementation("org.jline:jline-terminal-jni:4.4.3")
-    implementation("org.slf4j:slf4j-api:2.0.19")
-    runtimeOnly("org.slf4j:slf4j-simple:2.0.19")
+    implementation("org.jline:jline-terminal:4.7.1")
+    implementation("org.jline:jline-terminal-jni:4.7.1")
+    implementation("org.slf4j:slf4j-api:2.0.20")
+    runtimeOnly("org.slf4j:slf4j-simple:2.0.20")
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
